@@ -1231,6 +1231,14 @@ Building* __fastcall createBuilding_hook(
         // it. Suppression covers the creations we drive ourselves.
         if (g_buildCaptureDepth != 0 || g_buildCaptureSuppress) return b;
         queueLocalBuildEdge(b, floorNumber);
+        {
+            // What the engine's own build mode passes: the reference for how a
+            // peer's copy has to be created (placeBuildingAt).
+            char ab[112];
+            _snprintf(ab, sizeof(ab) - 1, "[build] PLACE-ARGS town=%d owner=%d bowner=%d",
+                      t ? 1 : 0, owner ? 1 : 0, b->owner ? 1 : 0);
+            ab[sizeof(ab) - 1] = 0; coop::logLine(ab);
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return b;
 }

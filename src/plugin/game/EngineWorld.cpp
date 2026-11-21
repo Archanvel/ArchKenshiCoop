@@ -642,8 +642,14 @@ void fillDeedDetail(GameWorld* gw, Building* b, DeedRead* r) {
     r->resolved = 1;
     Ogre::Vector3 p = ro->getPosition();
     r->x = p.x; r->y = p.y; r->z = p.z;
-    r->forSale = b->isForSale() ? 1 : 0;
-    r->shop    = b->isAShop()   ? 1 : 0;
+    // isForSale() / isAShop() are NOT called any more. They were read once a
+    // second for every owned object just to print them in the log, and on the
+    // join the engine faulted inside the call for one of the session-placed
+    // objects (2026-11-21 23:57:40: an access violation in the lookup, then a
+    // runaway recursion and a stack overflow that no SEH frame can absorb -
+    // the join's game died). Nothing but log lines ever used the two values.
+    r->forSale = -1;
+    r->shop    = -1;
     if (b->owner) facSidOf(b->owner, r->ownerSid, sizeof(r->ownerSid));
     GameData* gd = ro->getGameData();
     if (gd) {
@@ -829,8 +835,8 @@ bool auditDeed(GameWorld* gw, const unsigned int bHand[5], DeedAudit* out) {
             strncpy(out->name, gd->name.c_str(), sizeof(out->name) - 1);
             out->name[sizeof(out->name) - 1] = '\0';
         }
-        out->forSale     = b->isForSale() ? 1 : 0;
-        out->shop        = b->isAShop()   ? 1 : 0;
+        out->forSale     = -1; // see fillDeedDetail: the engine calls are unsafe here
+        out->shop        = -1;
         out->isPublic    = b->isPublic()  ? 1 : 0;
         out->designation = (int)b->designation;
         out->interior    = b->myInterior      ? 1 : 0;
@@ -1028,7 +1034,8 @@ bool terrainHeightAt(float x, float z, float* outY) {
 }
 
 int placeBuildingAt(GameWorld* gw, const char* sid, float x, float y, float z,
-                    float heading, bool completed, unsigned int outHand[5]) {
+                    float heading, bool completed, unsigned int outHand[5],
+                    bool playerOwned) {
     if (outHand) memset(outHand, 0, 5 * sizeof(unsigned int));
     if (!gw || !gw->theFactory || !g_createBldgFn || !sid || !sid[0]) return 0;
     GameData* tmpl = findItemTemplateImpl(gw, sid, (unsigned int)BUILDING);
@@ -1059,8 +1066,14 @@ int placeBuildingAt(GameWorld* gw, const char* sid, float x, float y, float z,
         // engine NESTS a createBuilding per extra floor inside this call - those
         // nested ones re-enter the capture hook and would echo this mint back.
         ++g_buildCaptureSuppress;
+        // A peer's build-mode placement is a PLAYER building. Created with no
+        // owner it belonged to nobody, and the engine filed it under the nearest
+        // town as a house for sale (host log 2026-11-21 23:33: the hut the join
+        // placed read forSale=1 until the deed arrived) - on the host, which
+        // runs the NPCs, the Hive treated it as one of its own buildings.
+        Faction* mintOwner = playerOwned ? playerFactionOf(gw) : 0;
         Building* bld = g_createBldgFn(
-            gw->theFactory, tmpl, pos, /*town*/0, /*owner*/0, rot, /*cb*/0,
+            gw->theFactory, tmpl, pos, /*town*/0, mintOwner, rot, /*cb*/0,
             /*furnitureOf*/0, /*isDoorOf*/0, /*saveState*/0, /*isIndoorsOf*/0,
             /*invisible*/false, completed, /*isFoliage*/false,
             /*floor*/0, /*isOutsideFurniture*/false);

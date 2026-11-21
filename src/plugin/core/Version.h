@@ -6,6 +6,6 @@
 #ifndef KENSHICOOP_VERSION_H
 #define KENSHICOOP_VERSION_H
 
-#define KENSHICOOP_VERSION "0.59.1-fix24" // local build on top of Savas07 v0.59.1 (protocol 68)
+#define KENSHICOOP_VERSION "0.59.1-fix25" // local build on top of Savas07 v0.59.1 (protocol 68)
 
 #endif // KENSHICOOP_VERSION_H

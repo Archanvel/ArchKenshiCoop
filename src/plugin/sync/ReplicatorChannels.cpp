@@ -2238,7 +2238,8 @@ void Replicator::applyBuilds(const SyncContext& ctx) {
         // Mint INCOMPLETE always: the placer's STATE rows drive progress from
         // here (a real UI placement starts at 0 anyway).
         int rc = engine::placeBuildingAt(gw, p.sid, p.x, p.y, p.z, p.yaw,
-                                         /*completed*/false, pb.localHand);
+                                         /*completed*/false, pb.localHand,
+                                         /*playerOwned*/p.fromUi != 0);
         pb.minted = (rc == 1) ? 1 : 0;
         if (pb.minted) {
             // Reverse translation (protocol 28): the door sampler and the
