@@ -1698,6 +1698,46 @@ void coopPanelDrive(bool atTitle) {
 
     coop::engine::coopPanelTick(&ps, &act);
 
+    {   // Experiment driver (KENSHICOOP_TEST_MINT): mint a player building the
+        // way a peer's placement is minted, then log its town state.
+        static int   s_tm = -1;
+        static DWORD s_tm0 = 0;
+        static unsigned int s_tmHand[5] = { 0, 0, 0, 0, 0 };
+        if (s_tm < 0) { const char* e = getenv("KENSHICOOP_TEST_MINT"); s_tm = (e && e[0]) ? 0 : 9; }
+        const bool liveT = !atTitle && g_gameStarted && g_lastGw &&
+                           coop::engine::gameplayLive(g_lastGw);
+        if (s_tm == 0 && liveT) { s_tm = 1; s_tm0 = GetTickCount(); }
+        else if (s_tm == 1 && GetTickCount() - s_tm0 > 8000) {
+            s_tm = 2; s_tm0 = GetTickCount();
+            char sid[64]; float px = 0, py = 0, pz = 0, yaw = 0;
+            // "sid@x,z": mint that template there (ground level)
+            const char* spec = getenv("KENSHICOOP_TEST_MINT");
+            std::string sp(spec ? spec : "");
+            size_t at = sp.find('@'), cm = sp.find(',');
+            int rc = 0;
+            if (at != std::string::npos && cm != std::string::npos) {
+                _snprintf(sid, sizeof(sid) - 1, "%s", sp.substr(0, at).c_str()); sid[sizeof(sid) - 1] = 0;
+                px = (float)atof(sp.substr(at + 1, cm - at - 1).c_str());
+                pz = (float)atof(sp.substr(cm + 1).c_str());
+                coop::engine::terrainHeightAt(px, pz, &py);
+                rc = coop::engine::placeBuildingAt(g_lastGw, sid, px, py, pz, 0.0f, false, s_tmHand, true);
+            } else
+            rc = coop::engine::probePlaceBuilding(g_lastGw, 80.0f, 0.0f, true, s_tmHand,
+                                                      sid, sizeof(sid), &px, &py, &pz, &yaw);
+            char b[176];
+            _snprintf(b, sizeof(b) - 1, "[test-mint] rc=%d sid='%s' pos=%.1f,%.1f,%.1f", rc, sid, px, py, pz);
+            b[sizeof(b) - 1] = 0; coopLog(b);
+        } else if (s_tm == 2 && GetTickCount() - s_tm0 > 3000) {
+            s_tm = 9;
+            coop::engine::DeedAudit a;
+            bool ok = coop::engine::auditDeed(g_lastGw, s_tmHand, &a);
+            char b[176];
+            _snprintf(b, sizeof(b) - 1, "[test-mint] audit ok=%d isPlayer=%d townMgr=%d base=%d/%d",
+                      ok ? 1 : 0, a.isPlayer, a.townMgr, a.townPlayer, a.townLevel);
+            b[sizeof(b) - 1] = 0; coopLog(b);
+        }
+    }
+
     {   // One-shot repair tool, driven by the environment so nothing persists:
         //   KENSHICOOP_REMOVE_BUILDINGS = "sid@x,z;sid@x,z"  what to destroy
         //   KENSHICOOP_REMOVE_SAVEAS    = "name"             then save as this

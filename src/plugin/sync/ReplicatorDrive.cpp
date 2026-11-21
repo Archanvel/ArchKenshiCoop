@@ -1017,7 +1017,15 @@ void Replicator::applyTargets(GameWorld* gw) {
                     for (int fi = 0; fi < 5; ++fi) d.furnHand[fi] = lfr.furn[fi];
                     d.furnHandKind = localKind;
                 }
-                if (streamNpcs_ && isSquad && downish) {
+                // ...or, on a join, by OUR OWN player to the HOST's body: the
+                // friend carries the host's unconscious character to a bed.
+                // Nobody authored that edge (the join is not a world authority),
+                // the host never heard of the bed, and HEAL EXIT below threw the
+                // copy out 3 s later - four times in a row, session 2026-11-22
+                // 01:20. The receiver takes a PEER-ENTER only for its own DOWN
+                // body and duplicates are idempotent (see authorPeerEnter).
+                const bool hostBodyHere = !streamNpcs_ && d.author == (u32)CELL_OWNER_HOST;
+                if ((streamNpcs_ || hostBodyHere) && isSquad && downish) {
                     // Not ours to author: another world authority is (or will
                     // be) sending it, so only HOLD the self-heal exit below.
                     authorPeerEnter(gw, d, out, lfr.furn, localKind,
@@ -3347,7 +3355,22 @@ void Replicator::puppetPlace(Character* c, Driven& d, const EntityState& out, fl
         d.pupHave = false;
     }
     float dtS = d.pupHave ? (float)(now - d.pupMs) / 1000.0f : 0.0f;
-    float gx = out.x - px, gy = out.y - py, gz = out.z - pz;
+    // A STEPPED source (2026-11-22 [limp] trace: wounded walkers stream a
+    // staircase - the newest pair's velocity read 0.0 in most samples while the
+    // owner reported cMoving at cSpeed 15). Chasing each stair at catch-up speed
+    // and then standing until the next one is the "walks like teleporting"
+    // report. While the owner says it walks and the stream stands still, aim
+    // AHEAD along the last step at the owner's own pace, so the copy keeps
+    // walking through the still phase.
+    float tgx = out.x, tgz = out.z;
+    const bool ownerWalks = mirror && out.cMoving != 0 && out.cSpeed > NPC_STEP_MIN_SPEED;
+    if (ownerWalks && d.haveStepDir && d.moveSeenMs != 0 && vlen <= NPC_MOVE_VEL) {
+        float age = (float)(now - d.moveSeenMs) / 1000.0f;
+        if (age > 0.8f) age = 0.8f;
+        const float lead = out.cSpeed * simMult() * age;
+        tgx += d.stepDirX * lead; tgz += d.stepDirZ * lead;
+    }
+    float gx = tgx - px, gy = out.y - py, gz = tgz - pz;
     float gap = std::sqrt(gx * gx + gy * gy + gz * gz);
     const float sm = simMult();
     const float PUPPET_TP_DIST = 300.0f * sm;   // game speed scales every distance here
@@ -3370,6 +3393,15 @@ void Replicator::puppetPlace(Character* c, Driven& d, const EntityState& out, fl
         float vmax = 2.0f * out.cSpeed * sm;
         if (vmax < 1.5f * vlen) vmax = 1.5f * vlen;
         if (vmax < 40.0f * sm) vmax = 40.0f * sm;
+        // A walker that is only a little behind is brought up at a walk, not at
+        // the 40 u/s floor (2.7x a wounded body's pace): the burst-then-stand
+        // pattern is what read as jerks. Past two seconds of walking the
+        // catch-up above takes over again.
+        if (ownerWalks) {
+            float pace = out.cSpeed * sm;
+            if (vlen > pace) pace = vlen;
+            if (gap < pace * 2.0f && pace * 1.3f < vmax) vmax = pace * 1.3f;
+        }
         float maxStep = vmax * dtS;
         if (gap > maxStep && gap > 0.001f) {
             float k = maxStep / gap;
@@ -3385,7 +3417,7 @@ void Replicator::puppetPlace(Character* c, Driven& d, const EntityState& out, fl
                 b[sizeof(b) - 1] = '\0'; coop::logLine(b);
             }
         } else {
-            px = out.x; py = out.y; pz = out.z;
+            px = tgx; py = out.y; pz = tgz;
         }
         // Turn-rate limit (720 deg/s) so a heading flip is a turn.
         float dh = out.heading - ph;
