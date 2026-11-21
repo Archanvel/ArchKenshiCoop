@@ -2210,6 +2210,9 @@ bool readDoorOfBuilding(const unsigned int bHand[5], unsigned int doorIndex,
 // cull lever) - the peer-side apply for PKT_BUILD_REMOVE and the probe's
 // local destroy lever. Returns false on resolve failure or fault.
 bool destroyBuildingByHand(GameWorld* gw, const unsigned int bHand[5]);
+// Repair tool (KENSHICOOP_REMOVE_BUILDINGS): destroy every building of template
+// `sid` standing within `tol` (horizontal) of x,z. Returns how many went.
+unsigned int purgeBuildingsAt(GameWorld* gw, const char* sid, float x, float z, float tol);
 // Detour Building::notifyConstructionDismantling - the engine's dismantle-
 // complete notification - queueing the building's hand as a removal edge the
 // Replicator drains into PKT_BUILD_REMOVE.

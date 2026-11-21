@@ -1225,6 +1225,47 @@ bool destroyBuildingByHand(GameWorld* gw, const unsigned int bHand[5]) {
     }
 }
 
+unsigned int purgeBuildingsAt(GameWorld* gw, const char* sid, float x, float z, float tol) {
+    if (!gw || !sid || !sid[0] || !g_getObjsFn || !g_destroyObjFn) return 0;
+    RootObject* hit[16];
+    unsigned int nh = 0;
+    __try {
+        float gy = g_terrainHeightFn ? g_terrainHeightFn(x, z) : 0.0f;
+        Ogre::Vector3 c(x, gy, z);
+        g_npcQuery.clear();
+        g_getObjsFn(gw, &g_npcQuery, &c, tol + 60.0f, BUILDING, 256, 0);
+        unsigned int total = g_npcQuery.size();
+        for (unsigned int i = 0; i < total && nh < 16; ++i) {
+            RootObject* o = g_npcQuery[i];
+            if (!o) continue;
+            GameData* gd = o->getGameData();
+            if (!gd || strcmp(gd->stringID.c_str(), sid) != 0) continue;
+            Ogre::Vector3 p = o->getPosition();
+            float dx = p.x - x, dz = p.z - z;
+            if (dx * dx + dz * dz > tol * tol) continue;
+            hit[nh++] = o;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        coop::logLine("[purge] query FAULTED");
+        return 0;
+    }
+    unsigned int gone = 0;
+    for (unsigned int i = 0; i < nh; ++i) {
+        bool ok = false;
+        __try {
+            ok = g_destroyObjFn(gw, hit[i], /*justUnloaded*/false, "coop-purge");
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            coop::logLine("[purge] destroy FAULTED");
+        }
+        if (ok) ++gone;
+    }
+    char b[176];
+    _snprintf(b, sizeof(b) - 1, "[purge] sid='%s' at %.1f,%.1f tol=%.0f found=%u destroyed=%u",
+              sid, x, z, tol, nh, gone);
+    b[sizeof(b) - 1] = 0; coop::logLine(b);
+    return gone;
+}
+
 // ---- Protocol 33: production machine sync ---------------------------------
 
 // Machine-class filter for the census. STORAGE is excluded (containers ride

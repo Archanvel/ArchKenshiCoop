@@ -1698,6 +1698,49 @@ void coopPanelDrive(bool atTitle) {
 
     coop::engine::coopPanelTick(&ps, &act);
 
+    {   // One-shot repair tool, driven by the environment so nothing persists:
+        //   KENSHICOOP_REMOVE_BUILDINGS = "sid@x,z;sid@x,z"  what to destroy
+        //   KENSHICOOP_REMOVE_SAVEAS    = "name"             then save as this
+        // Host / solo only, 6 s after the world is live; the save follows 6 s
+        // later so the engine has finished tearing the objects down.
+        static int   s_stage = -1;
+        static DWORD s_t0 = 0;
+        static std::string s_spec, s_saveAs;
+        if (s_stage < 0) {
+            const char* e = getenv("KENSHICOOP_REMOVE_BUILDINGS");
+            const char* sv = getenv("KENSHICOOP_REMOVE_SAVEAS");
+            s_spec = e ? e : ""; s_saveAs = sv ? sv : "";
+            s_stage = s_spec.empty() ? 9 : 0;
+        }
+        const bool live = !atTitle && g_gameStarted && g_lastGw &&
+                          coop::engine::gameplayLive(g_lastGw) && g_cfg.isHost;
+        if (s_stage == 0 && live) { s_stage = 1; s_t0 = GetTickCount(); }
+        else if (s_stage == 1 && live && GetTickCount() - s_t0 > 6000) {
+            s_stage = 2; s_t0 = GetTickCount();
+            size_t p0 = 0;
+            while (p0 <= s_spec.size()) {
+                size_t q = s_spec.find(';', p0);
+                if (q == std::string::npos) q = s_spec.size();
+                std::string item = s_spec.substr(p0, q - p0);
+                size_t at = item.find('@'), cm = item.find(',', at == std::string::npos ? 0 : at);
+                if (at != std::string::npos && cm != std::string::npos) {
+                    std::string sid = item.substr(0, at);
+                    float x = (float)atof(item.substr(at + 1, cm - at - 1).c_str());
+                    float z = (float)atof(item.substr(cm + 1).c_str());
+                    coop::engine::purgeBuildingsAt(g_lastGw, sid.c_str(), x, z, 25.0f);
+                }
+                p0 = q + 1;
+            }
+        } else if (s_stage == 2 && live && GetTickCount() - s_t0 > 6000) {
+            s_stage = 9;
+            if (!s_saveAs.empty()) {
+                bool ok = coop::engine::saveGameAs(s_saveAs);
+                std::string m = std::string("[purge] saved as '") + s_saveAs + (ok ? "' ok=1" : "' ok=0");
+                coopLog(m.c_str());
+            }
+        }
+    }
+
     {   // In-game lobby chat (the lobby window's own chat covers the title screen).
         static std::vector<const char*> s_chatLines;
         s_chatLines.clear();
