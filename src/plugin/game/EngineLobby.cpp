@@ -977,9 +977,15 @@ bool   g_testParsed = false;
 
 void testParse() {
     g_testParsed = true;
-    const char* e = getenv("KENSHICOOP_TEST_LOBBY");
-    if (!e || !e[0]) return;
-    std::string s(e);
+    // Read as UTF-16 and convert: getenv would hand back the ANSI form, and a
+    // "load=<save>" step with a non-ASCII name must reach the engine as UTF-8.
+    wchar_t wbuf[1024];
+    DWORD wn = GetEnvironmentVariableW(L"KENSHICOOP_TEST_LOBBY", wbuf, 1024);
+    if (wn == 0 || wn >= 1024) return;
+    char ubuf[3072];
+    int un = WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, ubuf, sizeof(ubuf), 0, 0);
+    if (un <= 1) return;
+    std::string s(ubuf);
     size_t p = 0;
     while (p <= s.size()) {
         size_t q = s.find(';', p);

@@ -340,13 +340,16 @@ void listSaves(std::vector<SaveListEntry>& out, unsigned int maxOut) {
         WIN32_FILE_ATTRIBUTE_DATA qa;
         const std::wstring quick = W(root) + nameW + L"\\quick.save";
         if (!GetFileAttributesExW(quick.c_str(), GetFileExInfoStandard, &qa)) continue;
-        char ansi[260];
-        BOOL lossy = FALSE;
-        int an = WideCharToMultiByte(CP_ACP, 0, nameW.c_str(), -1, ansi, sizeof(ansi), 0, &lossy);
-        if (an <= 1 || lossy) continue; // Kenshi's own loader could not name it either
+        // The name goes to SaveManager::load, which converts it with a UTF-8
+        // codecvt: an ANSI (cp1251) Cyrillic name is not valid UTF-8, the engine
+        // throws "path codecvt to wstring", carries on with a half-set-up load
+        // and executes freed memory a few seconds later (crash 2026-11-21 23:17,
+        // save named in Cyrillic, reproduced the same night). Our own path
+        // helpers (W) accept UTF-8 first, so UTF-8 is right for both.
         SaveListEntry e;
-        e.name      = ansi;
-        e.display   = U8(nameW.c_str());
+        e.name      = U8(nameW.c_str());
+        e.display   = e.name;
+        if (e.name.empty()) continue;
         e.writeTime = ((unsigned __int64)qa.ftLastWriteTime.dwHighDateTime << 32) |
                       qa.ftLastWriteTime.dwLowDateTime;
         std::vector<SaveListEntry>::iterator it = out.begin(); // newest first
