@@ -133,6 +133,7 @@
     <ClCompile Include="game\EngineUi.cpp" />
     <ClCompile Include="game\EngineLobby.cpp" />
     <ClCompile Include="game\EngineChat.cpp" />
+    <ClCompile Include="game\EngineAnim.cpp" />
     <ClCompile Include="game\EngineCharGen.cpp" />
     <ClCompile Include="game\EngineInventory.cpp" />
     <ClCompile Include="game\EngineSpawnCombat.cpp" />

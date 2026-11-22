@@ -2630,6 +2630,17 @@ void setHealMult(float mult);
 // Extra healing factor for a player-squad body lying in a bed (Config::bedHealMult),
 // on top of the engine's own bed bonus and of healMult.
 void setBedHealMult(float mult);
+// One enabled skeletal animation state of a body (Ogre's own record).
+struct AnimStateRead {
+    char  name[48];
+    float time, length, weight;
+    int   loop;
+};
+// The body's enabled animation states (0 when it has no rendered body here).
+unsigned int readAnimStates(Character* c, AnimStateRead* out, unsigned int maxOut);
+unsigned int listAnimNames(Character* c, char* out, unsigned int cap);
+int forceAnimState(Character* c, unsigned int id, float time, float weight, float* wasWeight);
+
 // Worst leg of a body as a fraction of its full health (1 = sound, <= 0 =
 // wrecked); 1 when unreadable. Diagnostics for the "[limp]" trace.
 float worstLegFrac(Character* c);

@@ -1698,6 +1698,56 @@ void coopPanelDrive(bool atTitle) {
 
     coop::engine::coopPanelTick(&ps, &act);
 
+    {   // Experiment driver (KENSHICOOP_TEST_ANIM): log the first player
+        // character's enabled animation states twice a second.
+        static int   s_ta = -1;
+        static DWORD s_taMs = 0;
+        if (s_ta < 0) { const char* e = getenv("KENSHICOOP_TEST_ANIM"); s_ta = (e && e[0]) ? 1 : 0; }
+        if (s_ta == 1 && !atTitle && g_gameStarted && g_lastGw &&
+            coop::engine::gameplayLive(g_lastGw) && GetTickCount() - s_taMs > 500) {
+            s_taMs = GetTickCount();
+            Character* pc = coop::engine::leader(g_lastGw);
+            coop::engine::AnimStateRead st[8];
+            unsigned int n = coop::engine::readAnimStates(pc, st, 8);
+            char b[400]; int len = _snprintf(b, sizeof(b) - 1, "[test-anim] pc=%d n=%u", pc ? 1 : 0, n);
+            for (unsigned int i = 0; i < n && len > 0 && len < 330; ++i)
+                len += _snprintf(b + len, sizeof(b) - 1 - len, " %s t=%.2f/%.2f w=%.2f l=%d",
+                                 st[i].name, st[i].time, st[i].length, st[i].weight, st[i].loop);
+            b[sizeof(b) - 1] = 0; coopLog(b);
+            static bool s_named = false;
+            if (!s_named && pc) {
+                s_named = true;
+                static char names[24000];
+                unsigned int nn = coop::engine::listAnimNames(pc, names, sizeof(names));
+                char hb[64]; _snprintf(hb, sizeof(hb) - 1, "[test-anim] names n=%u", nn); hb[sizeof(hb) - 1] = 0; coopLog(hb);
+                for (size_t o = 0; o < strlen(names); o += 900) {
+                    char nb[960]; _snprintf(nb, sizeof(nb) - 1, "[test-anim] names: %.900s", names + o);
+                    nb[sizeof(nb) - 1] = 0; coopLog(nb);
+                }
+            }
+        }
+        // Every frame: force the named state and count how often the engine had
+        // switched it off again since our last write.
+        const char* fe = getenv("KENSHICOOP_TEST_ANIM");
+        if (s_ta == 1 && fe && fe[0] && fe[1] && !atTitle && g_gameStarted && g_lastGw &&
+            coop::engine::gameplayLive(g_lastGw)) {
+            static float s_t = 0.0f; static unsigned s_frames = 0, s_kept = 0, s_missing = 0; static DWORD s_rep = 0;
+            static float s_wSum = 0.0f;
+            Character* pc2 = coop::engine::leader(g_lastGw);
+            float ww = 0.0f;
+            int was = coop::engine::forceAnimState(pc2, (unsigned int)strtoul(fe, 0, 10), s_t, 1.0f, &ww);
+            s_t += 0.016f; if (s_t > 0.9f) s_t = 0.0f;
+            ++s_frames; if (was == 1) { ++s_kept; s_wSum += ww; } else if (was < 0) ++s_missing;
+            if (GetTickCount() - s_rep > 2000) {
+                s_rep = GetTickCount();
+                char fb[160]; _snprintf(fb, sizeof(fb) - 1, "[test-anim] force '%s' frames=%u kept=%u missing=%u avgW=%.2f",
+                                        fe, s_frames, s_kept, s_missing, s_kept ? s_wSum / s_kept : 0.0f);
+                fb[sizeof(fb) - 1] = 0; coopLog(fb);
+                s_frames = s_kept = s_missing = 0; s_wSum = 0.0f;
+            }
+        }
+    }
+
     {   // Experiment driver (KENSHICOOP_TEST_MINT): mint a player building the
         // way a peer's placement is minted, then log its town state.
         static int   s_tm = -1;
