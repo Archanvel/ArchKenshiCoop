@@ -110,6 +110,77 @@ unsigned int listAnimNames(Character* c, char* out, unsigned int cap) {
     return n;
 }
 
+unsigned int readAnimIds(Character* c, AnimIdState* out, unsigned int maxOut) {
+    if (!c || !out || maxOut == 0) return 0;
+    animResolve();
+    if (!g_setIter) return 0;
+    unsigned int n = 0;
+    __try {
+        AppearanceBase* ap = c->getAppearance();
+        Ogre::Entity* body = ap ? ap->getBody() : 0;
+        Ogre::AnimationStateSet* set = body ? body->getAllAnimationStates() : 0;
+        if (!set) return 0;
+        AnimMapIt it; memset(&it, 0, sizeof(it));
+        g_setIter(set, &it);
+        AnimNode* cur = (AnimNode*)it.cur; AnimNode* end = (AnimNode*)it.end;
+        for (unsigned int guard = 0; cur && cur != end && guard < 2000; ++guard) {
+            Ogre::AnimationState* st = cur->val;
+            if (st && st->getEnabled() && n < maxOut) {
+                float w = st->getWeight();
+                if (w > 0.02f) {
+                    out[n].id = cur->key;
+                    out[n].time = st->getTimePosition();
+                    out[n].weight = w;
+                    ++n;
+                }
+            }
+            cur = animNext(cur);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return n; }
+    return n;
+}
+
+int applyAnimSet(Character* c, const AnimIdState* in, unsigned int n, unsigned int* foreign) {
+    if (foreign) *foreign = 0;
+    if (!c || (!in && n != 0)) return -1;
+    animResolve();
+    if (!g_setIter) return -1;
+    int set_ = 0;
+    __try {
+        AppearanceBase* ap = c->getAppearance();
+        Ogre::Entity* body = ap ? ap->getBody() : 0;
+        Ogre::AnimationStateSet* set = body ? body->getAllAnimationStates() : 0;
+        if (!set) return -1;
+        AnimMapIt it; memset(&it, 0, sizeof(it));
+        g_setIter(set, &it);
+        AnimNode* cur = (AnimNode*)it.cur; AnimNode* end = (AnimNode*)it.end;
+        for (unsigned int guard = 0; cur && cur != end && guard < 2000; ++guard) {
+            Ogre::AnimationState* st = cur->val;
+            if (st) {
+                const AnimIdState* want = 0;
+                for (unsigned int i = 0; i < n; ++i) if (in[i].id == cur->key) { want = &in[i]; break; }
+                if (want) {
+                    float len = st->getLength();
+                    float t = want->time;
+                    if (len > 0.0001f) {
+                        if (st->getLoop()) { while (t >= len) t -= len; }
+                        else if (t > len) t = len;
+                    }
+                    if (!st->getEnabled()) st->setEnabled(true);
+                    st->setWeight(want->weight);
+                    st->setTimePosition(t);
+                    ++set_;
+                } else if (st->getEnabled()) {
+                    st->setEnabled(false);
+                    if (foreign) ++*foreign;
+                }
+            }
+            cur = animNext(cur);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return set_; }
+    return set_;
+}
+
 // Force the state with this id on. Returns -1 when the body has none, else its
 // enabled flag as found (did the engine keep what we wrote last frame?).
 int forceAnimState(Character* c, unsigned int id, float time, float weight, float* wasWeight) {

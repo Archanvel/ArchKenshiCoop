@@ -2401,6 +2401,7 @@ void tickReplicatePublish(GameWorld* gw, bool worldLive) {
         // they drive, before apply (a side can emit an event for its own owned body and
         // the peer that drives that body must honour it).
         g_repl.applyEvents(gw, g_inbound);
+        g_repl.applyAnims(gw, g_inbound);
     }
     if (worldLive) {
         // Recruitment sync (protocol 23): drain the recruit detour's edge queue
@@ -2419,6 +2420,7 @@ void tickReplicatePublish(GameWorld* gw, bool worldLive) {
         {
             g_repl.publishOwned(gw, g_net, g_net.localId());
             if (g_floaterShare) g_repl.publishFloaters(g_net, g_net.localId());
+            g_repl.publishAnims(gw, g_net, g_net.localId());
         }
         // Phase W2: BOTH clients watch their OWNED characters for a WEAPON drop and author a
         // reliable conservation intent so the peer relocates its own copy of that weapon (a
@@ -3586,6 +3588,7 @@ void configureReplicator() {
     // self-healing carried state. KENSHICOOP_CARRY_SYNC=0 is the A/B escape hatch.
     g_repl.setCarrySync(g_cfg.carrySync);
     g_repl.setGlide(g_cfg.glide);
+    g_repl.setAnimSync(g_cfg.animSync);
 
     // Furniture occupancy sync (protocol 19, default ON): reliable bed/cage
     // enter/exit edges + self-healing occupancy state. KENSHICOOP_FURN_SYNC=0

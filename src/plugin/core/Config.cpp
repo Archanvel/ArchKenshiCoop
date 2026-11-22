@@ -224,6 +224,8 @@ void loadConfig(Config& c) {
                                fileOr(f, "pauseWhileJoining",
                                       c.scenario.empty() ? "1" : "0").c_str());
         c.joinLoadPause = !(lp == "0" || lp == "false");
+        std::string as = envOr("KENSHICOOP_ANIM", fileOr(f, "animSync", "1").c_str());
+        c.animSync = !(as == "0" || as == "false");
     }
     {
         double hm = std::atof(envOr("KENSHICOOP_HEAL_MULT",

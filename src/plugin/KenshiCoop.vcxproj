@@ -153,6 +153,7 @@
     <ClCompile Include="sync\ReplicatorAuthority.cpp" />
     <ClCompile Include="sync\ReplicatorSpawn.cpp" />
     <ClCompile Include="sync\ReplicatorItems.cpp" />
+    <ClCompile Include="sync\ReplicatorAnim.cpp" />
     <ClCompile Include="sync\ReplicatorChannels.cpp" />
     <ClCompile Include="sync\SaveXfer.cpp" />
     <ClCompile Include="sync\ReplicatorDev.cpp" />

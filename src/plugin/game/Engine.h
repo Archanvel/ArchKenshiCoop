@@ -2639,6 +2639,19 @@ struct AnimStateRead {
 // The body's enabled animation states (0 when it has no rendered body here).
 unsigned int readAnimStates(Character* c, AnimStateRead* out, unsigned int maxOut);
 unsigned int listAnimNames(Character* c, char* out, unsigned int cap);
+// Animation mirror (protocol 71). One state by the engine's numeric id.
+struct AnimIdState {
+    unsigned int id;
+    float time, weight;
+};
+// The enabled states of the body with weight > 0.02 (unsorted). 0 = none / no body.
+unsigned int readAnimIds(Character* c, AnimIdState* out, unsigned int maxOut);
+// Make the body play exactly these states: listed ones enabled at the given
+// weight and time (wrapped / clamped to the state's own length), every other
+// enabled state switched off. Returns the number set, -1 when the body has no
+// animation set here. *foreign = states the engine had enabled that were not
+// listed (how often it fights us).
+int applyAnimSet(Character* c, const AnimIdState* in, unsigned int n, unsigned int* foreign);
 int forceAnimState(Character* c, unsigned int id, float time, float weight, float* wasWeight);
 
 // Worst leg of a body as a fraction of its full health (1 = sound, <= 0 =

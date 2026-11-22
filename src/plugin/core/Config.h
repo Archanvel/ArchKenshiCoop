@@ -332,6 +332,9 @@ struct Config {
     // scripted scenario so harness timings are unchanged). See
     // Replicator::setJoinLoadPause.
     bool          joinLoadPause;
+    // Animation mirror (coop_config.json "animSync" / KENSHICOOP_ANIM, default
+    // on): copies play the animation states their owner streams.
+    bool          animSync;
 
     // Healing-rate multiplier for player-squad characters (coop_config.json
     // "healMult" / KENSHICOOP_HEAL_MULT; 1 = vanilla, clamped to [0.1, 20]).

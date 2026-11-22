@@ -25,7 +25,7 @@ typedef double         f64;
 // this header stays a definition file. When you bump PROTOCOL_VERSION, add the
 // matching entry at the bottom of that doc. The version is checked at handshake
 // and a mismatch is rejected (no back-compat).
-const u16 PROTOCOL_VERSION = 70; // 69: FactionPacket membership state (alliance, rank, variables); 68: EVT_FLOATER damage numbers; 67: MedicalPacket.koTimer
+const u16 PROTOCOL_VERSION = 71; // 71: PKT_ANIM animation mirror; // 69: FactionPacket membership state (alliance, rank, variables); 68: EVT_FLOATER damage numbers; 67: MedicalPacket.koTimer
 
 // Session size: the host (player id 0) plus up to MAX_PLAYERS-1 joins (ids
 // 1..MAX_PLAYERS-1). Star topology: joins talk only to the host, which relays
@@ -94,7 +94,8 @@ enum PacketType {
     PKT_VENDOR_CASH      = 53,// RELIABLE merchant cash at a mirrored counter (host -> joins, protocol 60); VendorCashPacket
     PKT_NATIVE_TAKEN     = 54,// RELIABLE save-native ground item picked up (any -> all, protocol 61); NativeTakenPacket
     PKT_JOIN_STATE       = 55,// RELIABLE squad name / faction name / permanent-job row (protocol 64); JoinStatePacket
-    PKT_TRADE            = 56 // RELIABLE trader lock + shop hand-over (protocol 65); TradeHeader + InvItemEntry tail
+    PKT_TRADE            = 56,// RELIABLE trader lock + shop hand-over (protocol 65); TradeHeader + InvItemEntry tail
+    PKT_ANIM             = 57 // UNRELIABLE skeletal animation states of streamed bodies (protocol 71); AnimPacket
 };
 
 // One-shot transition events carried on the RELIABLE channel. Continuous state
@@ -1804,6 +1805,37 @@ const unsigned int NPC_CENSUS_MAX = 512;
 // sphere where the peer player is LOOKING (its PC may be elsewhere), and can
 // evaluate the attention gate for the peer's viewpoint. Loss is harmless - the
 // next hint lands a second later; a stale hint (> ~3 s) is dropped.
+// Animation mirror (protocol 71, UNRELIABLE, owner -> everyone, change-gated at
+// ~5 Hz). A copy used to be handed a position and an order and left to animate
+// itself, so what a join saw a monster DO in a fight was its own engine's guess.
+// The owner now names the skeletal animation states its body is actually
+// playing (the engine's own numeric ids - small and identical on every client
+// that loaded the same data) with weight and time position; the receiver
+// enables exactly those on its copy and advances the time between rows.
+const u32 ANIM_ROWS_MAX   = 8;
+const u32 ANIM_STATES_MAX = 6;
+struct AnimStateWire {
+    u8  id;      // engine animation-state id
+    u8  weight;  // 0..255 = 0..1
+    u16 timeMs;  // time position, milliseconds (clamped)
+    u8  rate;    // how fast the owner's time position moves, 1/30 per wall second.
+                 // 0 = it stands still: many tracks are POSE LIBRARIES ("postures",
+                 // "neck set") whose time selects a pose and never advances.
+                 // Advancing them on the copy flipped every body through all its
+                 // postures - crouch, stand, crouch (first harness run of 71).
+};
+struct AnimRowWire {
+    u32           hand[5]; // the body, readObjectHand layout
+    u8            n;       // states used
+    AnimStateWire st[ANIM_STATES_MAX];
+};
+struct AnimPacket {
+    u8          type;    // = PKT_ANIM
+    u32         ownerId; // network player id of the sender
+    u8          count;   // rows used
+    AnimRowWire rows[ANIM_ROWS_MAX];
+};
+
 struct CamHintPacket {
     u8  type;    // = PKT_CAM_HINT
     u32 ownerId; // network player id of the sender
